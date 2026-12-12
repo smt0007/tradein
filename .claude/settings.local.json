@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(python sprint1_run.py)",
+      "PowerShell(python sprint1_run.py 2>&1 | Select-Object -Last 60)",
+      "Bash(python *)",
+      "PowerShell(python sprint2_run.py)",
+      "PowerShell(python sprint3_run.py)",
+      "PowerShell(python sprint4_run.py)",
+      "PowerShell(python sprint5_run.py)",
+      "PowerShell(python sprint7_run.py)",
+      "PowerShell(python sprint9_run.py)",
+      "PowerShell(python -c \"import py_compile; py_compile.compile\\(r'C:\\\\PTM\\\\backtesting\\\\engine.py', doraise=True\\); print\\('syntax OK'\\)\")"
+    ]
+  }
+}

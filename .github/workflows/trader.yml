@@ -1,0 +1,98 @@
+name: PTM demo trader
+
+# =============================================================================
+# Free, no-card hosting: GitHub Actions runs one trading cycle per hour.
+#
+# * The runner is stateless between runs; its SQLite state is published to a
+#   single-commit `state` branch, which the Streamlit dashboard reads.
+# * Set the OANDA credentials in:
+#       Settings -> Secrets and variables -> Actions -> New repository secret
+#   as OANDA_ACCOUNT_ID and OANDA_API_TOKEN.
+# * Pause trading: create a repository *variable* PTM_KILL_SWITCH = 1.
+# =============================================================================
+
+on:
+  schedule:
+    # A few minutes after each H1 bar closes (UTC).
+    - cron: "5 * * * *"
+    # Safety net if the :05 run is delayed/skipped. The runner's last-bar guard
+    # prevents duplicate entries for the same candle.
+    - cron: "35 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ptm-demo-trader
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore runtime state
+        run: |
+          mkdir -p database
+          if git fetch origin state --depth=1 2>/dev/null; then
+            if ! git show origin/state:database/runtime.db > database/runtime.db 2>/dev/null; then
+              rm -f database/runtime.db
+            fi
+          fi
+
+      - name: Run one trading cycle
+        env:
+          OANDA_ACCOUNT_ID: ${{ secrets.OANDA_ACCOUNT_ID }}
+          OANDA_API_TOKEN: ${{ secrets.OANDA_API_TOKEN }}
+          OANDA_ENV: practice
+          OANDA_INSTRUMENT: GBP_USD
+          PTM_SYMBOL: GBPUSD
+          PTM_TIMEFRAME: H1
+          PTM_HTF_TIMEFRAME: D1
+          PTM_RISK_PCT: "0.5"
+          PTM_MAX_DAILY_LOSS_PCT: "2.0"
+          PTM_MAX_OPEN_TRADES: "1"
+          PTM_MAX_TRADES_PER_DAY: "2"
+          PTM_MIN_RR: "1.5"
+          PTM_TARGET_RR: "1.5"
+          PTM_SPREAD_PIPS: "1.0"
+          PTM_SLIPPAGE_PIPS: "0.3"
+          PTM_EXECUTE_TRADES: "1"
+          PTM_KILL_SWITCH: ${{ vars.PTM_KILL_SWITCH }}
+        run: python -m live.runner --once --execute
+
+      - name: Checkpoint SQLite WAL
+        if: always()
+        run: |
+          if [ -f database/runtime.db ]; then
+            python -c "import sqlite3; c=sqlite3.connect('database/runtime.db'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.close()"
+          fi
+
+      - name: Publish state branch
+        if: always()
+        run: |
+          if [ ! -f database/runtime.db ]; then
+            echo "No runtime.db produced; nothing to publish."
+            exit 0
+          fi
+          git config user.name "ptm-bot"
+          git config user.email "ptm-bot@users.noreply.github.com"
+          git checkout --orphan state-publish
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git add -f database/runtime.db
+          git -c commit.gpgsign=false commit -m "state $(date -u +%FT%TZ)"
+          git push -f origin state-publish:state

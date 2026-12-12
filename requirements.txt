@@ -1,0 +1,16 @@
+# PTM forex platform - tested with Python 3.12 (C:\PTM\venv)
+# Install:  C:\PTM\venv\Scripts\python.exe -m pip install -r requirements.txt
+
+pandas==3.0.5
+numpy==2.2.6
+requests==2.34.2
+yfinance==1.5.2
+SQLAlchemy==2.0.51
+websockets==13.1
+
+# Optional: dashboard and charting
+streamlit==1.61.1
+plotly==6.9.0
+
+# Optional: if you enable the pandas-ta based experiments
+# pandas-ta==0.4.71b0

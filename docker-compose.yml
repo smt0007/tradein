@@ -1,0 +1,81 @@
+name: ptm
+
+# =============================================================================
+# PTM cloud stack: live runner + Streamlit dashboard + Caddy (HTTPS + password)
+#
+# Usage (on the server, from the project root):
+#   cp deploy/.env.cloud.example deploy/.env   # then edit it
+#   sudo docker compose up -d --build
+#   sudo docker compose logs -f runner
+# =============================================================================
+
+services:
+  runner:
+    build: .
+    image: ptm-app:latest
+    container_name: ptm-runner
+    env_file:
+      - deploy/.env
+    environment:
+      # Shared kill switch so the dashboard can pause the runner.
+      PTM_STOP_FILE: /app/state/STOP
+    volumes:
+      - ./database:/app/database
+      - ./logs:/app/logs
+      - ./state:/app/state
+    restart: unless-stopped
+    command: ["python", "-m", "live.runner", "--execute"]
+
+  dashboard:
+    build: .
+    image: ptm-app:latest
+    container_name: ptm-dashboard
+    env_file:
+      - deploy/.env
+    environment:
+      PTM_STOP_FILE: /app/state/STOP
+    volumes:
+      - ./database:/app/database
+      - ./logs:/app/logs
+      - ./state:/app/state
+    restart: unless-stopped
+    command:
+      - python
+      - -m
+      - streamlit
+      - run
+      - dashboard/live_dashboard.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --server.enableCORS=false
+      - --server.enableXsrfProtection=false
+      - --browser.gatherUsageStats=false
+    expose:
+      - "8501"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  caddy:
+    image: caddy:2.8.4
+    container_name: ptm-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    env_file:
+      - deploy/.env
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - dashboard
+
+volumes:
+  caddy_data:
+  caddy_config:

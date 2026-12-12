@@ -1,0 +1,20 @@
+# =============================================================================
+# Caddyfile — HTTPS + HTTP Basic Auth in front of the Streamlit dashboard.
+#
+# DASH_HOST, DASH_USER, DASH_PASS_HASH and ACME_EMAIL come from deploy/.env.
+# DASH_HOST should be  <public-ip>.sslip.io  (free DNS, no domain needed).
+# =============================================================================
+
+{
+    email {$ACME_EMAIL}
+}
+
+{$DASH_HOST} {
+    encode gzip
+
+    basic_auth {
+        {$DASH_USER} {$DASH_PASS_HASH}
+    }
+
+    reverse_proxy dashboard:8501
+}

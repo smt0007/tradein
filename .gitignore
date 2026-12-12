@@ -1,0 +1,27 @@
+# Secrets
+.env
+
+# Runtime / state
+STOP
+state.json
+logs/
+database/runtime.db
+database/runtime.db-*
+database/forex.db-wal
+database/forex.db-shm
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Research output
+research_grid_results.csv
+out.json
+
+# Deployment artifacts
+ptm-cloud.tar.gz
+deploy/.env
+
+# Virtualenv
+venv/
