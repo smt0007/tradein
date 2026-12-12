@@ -2,7 +2,10 @@
 # Install:  C:\PTM\venv\Scripts\python.exe -m pip install -r requirements.txt
 
 pandas==3.0.5
-numpy==2.2.6
+# pandas 3.0.5 needs numpy>=2.3.3 on Python 3.14+ (Streamlit Community Cloud
+# may provision 3.14); older Pythons keep the locally validated 2.2.6.
+numpy==2.2.6; python_version < "3.14"
+numpy==2.3.5; python_version >= "3.14"
 requests==2.34.2
 yfinance==1.5.2
 SQLAlchemy==2.0.51
